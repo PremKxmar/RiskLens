@@ -1,0 +1,79 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "risklens"
+version = "1.0.0"
+description = "Calibrated, explainable clinical risk screening for diabetes, coronary artery disease and Parkinsonian dysphonia"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Prem Kumar" }]
+keywords = ["machine-learning", "healthcare", "clinical-decision-support", "calibration", "fastapi"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Healthcare Industry",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+dependencies = [
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "scikit-learn>=1.3",
+    "joblib>=1.3",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    "pydantic>=2.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4",
+    "pytest-cov>=4.1",
+    "httpx>=0.26",
+    "ruff>=0.4",
+]
+
+[project.urls]
+Homepage = "https://github.com/PremKxmar/RiskLens"
+Issues = "https://github.com/PremKxmar/RiskLens"
+
+[project.scripts]
+risklens-download = "risklens.data.download:main"
+risklens-train = "risklens.modeling.train:main"
+risklens-card = "risklens.modeling.model_card:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+filterwarnings = ["ignore::DeprecationWarning"]
+markers = [
+    "slow: retrains a model from scratch; deselect with `-m 'not slow'`",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "C4", "SIM"]
+ignore = [
+    "E501",   # line length is handled by the formatter
+    "B008",   # function calls in argument defaults are how FastAPI declares Query/Depends
+    # UP045 rewrites `Optional[X]` to `X | None`. That is only valid at *runtime* from
+    # Python 3.10, and pydantic evaluates model annotations at runtime. Since CI tests
+    # 3.9, keep Optional.
+    "UP045",
+    "UP007",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"src/risklens/features.py" = ["E241"]

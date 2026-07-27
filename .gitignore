@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.python-version
+
+# Testing and tooling
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+.mypy_cache/
+
+# Node / frontend
+node_modules/
+web/dist/
+web/.vite/
+*.local
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Notes on what is deliberately NOT ignored:
+#   data/raw/*.csv          - under 100 KB total; committed so a clone runs offline
+#   models/*.joblib         - committed so the API works without a training run
+#   models/*.metrics.json   - the source of truth for the generated model cards
