@@ -3,7 +3,7 @@
   "condition": "heart",
   "condition_name": "Coronary artery disease risk",
   "risklens_version": "1.0.0",
-  "trained_at": "2026-07-27T16:18:22+00:00",
+  "trained_at": "2026-07-27T17:13:39+00:00",
   "python_version": "3.9.6",
   "sklearn_version": "1.6.1",
   "random_seed": 42,
@@ -273,7 +273,7 @@
       {
         "bin_lower": 0.6000000000000001,
         "bin_upper": 0.7000000000000001,
-        "mean_predicted": 0.6529104048167019,
+        "mean_predicted": 0.6529104048167018,
         "observed_rate": 0.6875,
         "count": 16
       },
@@ -287,7 +287,7 @@
       {
         "bin_lower": 0.8,
         "bin_upper": 0.9,
-        "mean_predicted": 0.8512730181679341,
+        "mean_predicted": 0.8512730181679339,
         "observed_rate": 0.9166666666666666,
         "count": 36
       },
@@ -599,7 +599,7 @@
       {
         "bin_lower": 0.0,
         "bin_upper": 0.1,
-        "mean_predicted": 0.07863985952041376,
+        "mean_predicted": 0.07863985952041377,
         "observed_rate": 0.0,
         "count": 11
       },
@@ -627,7 +627,7 @@
       {
         "bin_lower": 0.4,
         "bin_upper": 0.5,
-        "mean_predicted": 0.4427256915563738,
+        "mean_predicted": 0.44272569155637376,
         "observed_rate": 0.0,
         "count": 3
       },

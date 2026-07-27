@@ -165,7 +165,18 @@ def _pick_examples(
     true positive, and the two records closest to the decision threshold from
     either side - the borderline cases are the interesting ones to demonstrate,
     because they are where a screening tool's threshold actually matters.
+
+    Everything below works on the *reference-filled* matrix, never the raw one.
+    NaN is not representable in JSON and the API requires a complete vector, so
+    an unmeasured cell has to fall back to the population reference before it
+    can be shipped as an example. Scoring the raw row instead would break the
+    examples in two ways: the quoted probability would not be the one a client
+    replaying the vector gets back, and - worse - a row picked as "just above
+    the threshold" on its raw score can land below the threshold once filled,
+    producing an example whose label contradicts its own result.
     """
+    was_missing = X.isna()
+    X = X.fillna(pd.Series(reference))
     proba = model.predict_proba(X)[:, 1]
     y_arr = y.to_numpy()
 
@@ -195,29 +206,17 @@ def _pick_examples(
     if not chosen:
         return []
 
-    # NaN is not representable in JSON, and the API requires every feature, so
-    # unmeasured cells fall back to the population reference value. The quoted
-    # probability must then be the one for that *filled* vector, not for the
-    # original row - otherwise a client replaying the example gets a different
-    # number than the example claims. The gap is small but real, because the
-    # calibration wrapper's internal folds each fit their own imputer on a
-    # subset and so impute slightly different values than the global reference.
-    filled = X.iloc[[idx for _, idx in chosen]].copy()
-    imputed_per_row = [
-        [col for col in X.columns if pd.isna(filled.iloc[i][col])] for i in range(len(filled))
-    ]
-    filled = filled.fillna(pd.Series(reference))
-    filled_proba = model.predict_proba(filled)[:, 1]
-
     return [
         {
             "label": label,
             "actual_outcome": int(y_arr[idx]),
-            "model_probability": float(filled_proba[i]),
-            "values": {col: float(filled.iloc[i][col]) for col in X.columns},
-            "imputed_features": imputed_per_row[i],
+            "model_probability": float(proba[idx]),
+            "values": {col: float(X.iloc[idx][col]) for col in X.columns},
+            # Which cells were absent in the source record and are therefore
+            # showing a population reference value rather than a measurement.
+            "imputed_features": list(X.columns[was_missing.iloc[idx].to_numpy()]),
         }
-        for i, (label, idx) in enumerate(chosen)
+        for label, idx in chosen
     ]
 
 

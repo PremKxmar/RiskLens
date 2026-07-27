@@ -26,7 +26,7 @@ Estimates the probability that a patient develops type 2 diabetes, using eight r
 | Training records | 768 (34.9% positive) |
 | Features | 8 |
 | Decision threshold | 0.262 (tuned for >= 85.0% sensitivity) |
-| Trained | 2026-07-27T16:18:10+00:00 |
+| Trained | 2026-07-27T17:13:27+00:00 |
 | scikit-learn | 1.6.1 |
 
 ### Performance
@@ -121,7 +121,7 @@ Estimates the probability that a patient referred for cardiac evaluation has sig
 | Training records | 303 (45.9% positive) |
 | Features | 13 |
 | Decision threshold | 0.387 (tuned for >= 85.0% sensitivity) |
-| Trained | 2026-07-27T16:18:22+00:00 |
+| Trained | 2026-07-27T17:13:39+00:00 |
 | scikit-learn | 1.6.1 |
 
 ### Performance
@@ -217,7 +217,7 @@ Screens for the dysphonia characteristic of Parkinson's disease from 22 acoustic
 | Distinct subjects | 32 |
 | Features | 22 |
 | Decision threshold | 0.660 (tuned for >= 85.0% sensitivity) |
-| Trained | 2026-07-27T16:18:31+00:00 |
+| Trained | 2026-07-27T17:13:48+00:00 |
 | scikit-learn | 1.6.1 |
 
 ### Performance

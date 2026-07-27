@@ -142,6 +142,34 @@ class TestScoring:
         assert first["probability"] == second["probability"]
 
     @pytest.mark.parametrize("condition", ["diabetes", "heart", "parkinsons"])
+    def test_example_labels_agree_with_their_own_scores(self, condition):
+        """An example calling itself 'above threshold' must actually score above it.
+
+        Regression test. The examples were originally selected using the raw
+        record's probability but shipped with the reference-filled vector, so on
+        diabetes - the only dataset with substantial missingness - a record
+        picked as just-above-threshold scored 0.250 against a threshold of
+        0.262 once filled, contradicting its own label.
+        """
+        for example in self.service.examples(condition):
+            result = self.service.score(condition, example["values"])
+            label = example["label"]
+            if "above threshold" in label:
+                assert result["probability"] >= result["threshold"], (
+                    f"{condition}: {label!r} scored {result['probability']:.3f}, "
+                    f"below the threshold {result['threshold']:.3f}"
+                )
+            elif "below threshold" in label:
+                assert result["probability"] < result["threshold"], (
+                    f"{condition}: {label!r} scored {result['probability']:.3f}, "
+                    f"at or above the threshold {result['threshold']:.3f}"
+                )
+            elif label == "Clear positive":
+                assert result["flagged"]
+            elif label == "Clear negative":
+                assert not result["flagged"]
+
+    @pytest.mark.parametrize("condition", ["diabetes", "heart", "parkinsons"])
     def test_every_shipped_example_scores(self, condition):
         for example in self.service.examples(condition):
             result = self.service.score(condition, example["values"])

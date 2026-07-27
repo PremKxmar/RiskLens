@@ -3,7 +3,7 @@
   "condition": "parkinsons",
   "condition_name": "Parkinson's disease voice screening",
   "risklens_version": "1.0.0",
-  "trained_at": "2026-07-27T16:18:31+00:00",
+  "trained_at": "2026-07-27T17:13:48+00:00",
   "python_version": "3.9.6",
   "sklearn_version": "1.6.1",
   "random_seed": 42,
