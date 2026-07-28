@@ -1,8 +1,25 @@
 @import "tailwindcss";
 
+/* Tailwind v4 resolves `dark:` against `prefers-color-scheme` by default, which
+   makes the theme toggle inert: ThemeContext puts a `.dark` class on <html>,
+   and nothing in the generated CSS looks at it. Redefining the variant points
+   every `dark:` utility at that class instead, so the toggle actually drives
+   the theme. (In v3 this was `darkMode: 'class'` in tailwind.config.js.) */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   body {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Keeps browser-rendered UI - form controls, scrollbars, caret - in step with
+     the chosen theme rather than the operating system's. */
+  :root {
+    color-scheme: light;
+  }
+
+  :root.dark {
+    color-scheme: dark;
   }
 }
 

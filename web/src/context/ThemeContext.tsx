@@ -16,7 +16,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
   const [theme, setThemeState] = useState<Theme>(() => {
     const saved = localStorage.getItem('risklens_theme');
     if (saved === 'light' || saved === 'dark') return saved;
-    return 'dark';
+    // No stored choice yet: follow the operating system rather than forcing
+    // dark. Once the user touches the toggle their choice is stored and wins.
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches
+      ? 'dark'
+      : 'light';
   });
 
   useEffect(() => {

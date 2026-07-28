@@ -1,19 +1,115 @@
 # RiskLens
 
-**Calibrated, explainable clinical risk screening — three models, one API, every number reproducible.**
+A calibrated clinical risk screening service. Three models — type 2 diabetes, coronary artery
+disease, and Parkinsonian vocal dysphonia — behind one FastAPI backend and a React dashboard that
+builds itself from the API's schema.
 
-[![CI](https://github.com/PremKxmar/RiskLens/actions/workflows/ci.yml/badge.svg)](https://github.com/PremKxmar/RiskLens/actions/workflows/ci.yml)
-[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+Every prediction returns a **calibrated probability**, the **decision threshold** it is judged
+against, **which inputs moved the score**, and **the cohort limitations that constrain it**.
 
-RiskLens serves three screening models — type 2 diabetes, coronary artery disease, and
-Parkinsonian dysphonia — behind one FastAPI service. Each prediction returns a **calibrated
-probability**, the **decision threshold** it is judged against, and **per-feature contributions**
-showing what drove the score.
+![Python](https://img.shields.io/badge/python-3.11-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React_19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?logo=scikitlearn&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-green)
 
-> Research demonstration, not a medical device. See [`docs/USE_CASE.md`](docs/USE_CASE.md).
+**[Live dashboard →](https://risklens-frontend-i5af.onrender.com)**  ·  **[Backend API →](https://risklens-6fs6.onrender.com/docs)**
+
+> Both run on Render's free tier and sleep when idle, so the first request after a quiet spell
+> takes ~50 seconds to cold-start. Load the backend link first, then the dashboard.
+
+![RiskLens dashboard](docs/screenshots/home.png)
+
+> **Not a medical device.** This is a research and educational demonstration trained on three small
+> public datasets. It does not diagnose anything and must not inform clinical decisions.
 
 ---
+
+## Table of Contents
+
+- [Screenshots](#screenshots)
+- [Why this exists](#why-this-exists)
+- [Results](#results)
+- [The finding worth reading](#the-finding-worth-reading)
+- [Architecture](#architecture)
+- [Tech stack](#tech-stack)
+- [What the pipeline does differently](#what-the-pipeline-does-differently)
+- [Explanations](#explanations)
+- [Project structure](#project-structure)
+- [Getting started](#getting-started)
+- [API reference](#api-reference)
+- [Datasets](#datasets)
+- [Deployment](#deployment)
+- [Known limitations](#known-limitations)
+- [License](#license)
+
+---
+
+## Screenshots
+
+**Assessment form** — every field, unit, valid range, help text and section heading is fetched from
+`GET /api/v1/conditions` and rendered generically. The frontend has no hardcoded clinical
+knowledge; adding a feature to the backend registry makes it appear here with no frontend change.
+
+![Assessment form](docs/screenshots/assessment-form.png)
+
+**Typed inputs** — the schema's `kind` and `choices` drive the widget. Categorical features become
+segmented controls with their real clinical labels, continuous ones get a slider plus a unit
+suffix, and everything validates against the declared range as you type.
+
+![Form controls](docs/screenshots/form-controls.png)
+
+**Vector input for Parkinson's** — its 22 acoustic measures come out of voice-analysis software
+like Praat, not a clinician's head, so this condition takes a pasted measurement vector (CSV, TSV,
+whitespace or JSON) and shows a parsed mapping with per-row validation before submitting.
+
+![Vector input](docs/screenshots/vector-input.png)
+
+**Result** — the band leads, not the percentage. The gauge places the calibrated score against the
+tuned screening threshold and the cohort's base rate, which is the thing people most often get
+wrong: the cutoff here is 26%, not 50%.
+
+![Result gauge](docs/screenshots/result-gauge.png)
+
+**Feature contributions** — each input re-scored against a population reference patient, so you can
+see what actually moved the number. The note below the chart states plainly that these are marginal
+effects and do not sum to the probability.
+
+![Feature contributions](docs/screenshots/result-contributions.png)
+
+**Model validation** — ROC and calibration curves, the full metric set with plain-English glosses,
+the evaluation protocol, and the cohort the model was trained on.
+
+![Model metrics](docs/screenshots/model-metrics.png)
+
+**Threshold as a policy choice** — the same model at its shipped sensitivity-tuned threshold and at
+its balance point, side by side, with the confusion matrix and the full candidate leaderboard.
+Without both columns a screening model reads as weak when it is merely tuned.
+
+![Threshold policy](docs/screenshots/threshold-policy.png)
+
+---
+
+## Why this exists
+
+These three datasets are the most copied in beginner ML tutorials, and the tutorial recipe is
+always the same: load a CSV, fit `SVC(kernel='linear')`, print `accuracy_score`, wrap it in a form.
+That produces numbers which look excellent and mean very little.
+
+This project is the same three datasets done properly. The models themselves are small and
+unremarkable — the interesting content is everything around them: what the data actually contains,
+how it has to be split, what the resulting numbers are allowed to claim, and how to present a
+probability so it is not misread.
+
+Two examples of the difference:
+
+- The Pima dataset encodes missing measurements as `0`. **48.7% of insulin readings and 29.6% of
+  skinfold readings are literal zeros.** A BMI of 0 is not a low reading, it is an absent one.
+  Training on them as values teaches the model that *not being measured* is a risk signal.
+- The Parkinson's dataset has 195 rows but only **32 speakers**. Splitting rows at random puts the
+  same voice on both sides of the split, so the model learns to recognise the speaker rather than
+  the disease. See below for what that is worth in ROC AUC.
 
 ## Results
 
@@ -23,32 +119,24 @@ showing what drove the score.
 | Type 2 diabetes | logistic regression + interactions | **0.826** | 0.663 | 0.162 | 154 held-out patients |
 | Parkinsonian dysphonia | L1 logistic regression | **0.822** | 0.934 | 0.133 | 195 recordings, speaker-grouped CV |
 
-Every figure comes from `make train` and is re-verified by CI on each push. Full detail in
-[`docs/MODEL_CARDS.md`](docs/MODEL_CARDS.md).
+Every figure is produced by `make train` and re-verified by CI on each push. Full detail, including
+confusion matrices and candidate leaderboards, in [`docs/MODEL_CARDS.md`](docs/MODEL_CARDS.md).
 
-### Two operating points, because the threshold is a policy choice
+### Two operating points
 
-RiskLens ships a threshold tuned for **≥85% sensitivity** — in screening, a missed case costs far
-more than a recall. That choice buys sensitivity with specificity, so the same models are also
-reported at their balance point (max Youden's J) to show discriminative ability separately from
-the policy layered on it:
+RiskLens ships a threshold tuned for **≥85% sensitivity** — in screening, a missed case costs more
+than a false alarm. That trade is a policy choice, not a limit of the model, so both operating
+points are reported:
 
-| Condition | Shipped (sensitivity-tuned) | Balanced (Youden's J) |
+| Condition | Shipped (sensitivity-tuned) | Balanced (max Youden's J) |
 |---|---|---|
 | Heart | 89% sens / 76% spec | 79% sens / **97% spec** — 89% accuracy |
 | Diabetes | 83% sens / 60% spec | 65% sens / **85% spec** — 78% accuracy |
 | Parkinson's | 86% sens / 56% spec | 56% sens / **94% spec** |
 
-Reporting one column without the other is how a screening model gets misread as a weak one.
-
----
-
 ## The finding worth reading
 
-The Parkinson's dataset has 195 rows — but only **32 speakers**, each contributing ~6 recordings.
-Split those rows at random and the same voice lands on both sides of the split, so a model can
-identify the speaker and recall their diagnosis instead of detecting pathology.
-
+Split the Parkinson's recordings by speaker instead of at random, and performance drops sharply.
 RiskLens measures the effect rather than assuming it, across two model families:
 
 | Model | Split by recording | Split by speaker | Inflation |
@@ -57,42 +145,161 @@ RiskLens measures the effect rather than assuming it, across two model families:
 | `logreg_l1_C0.1` (shipped) | 0.895 | 0.832 | **+0.063** |
 
 **Leakage severity scales with model capacity.** A 500-tree forest has room to memorise individual
-voices; an L1 model keeping a handful of coefficients largely cannot. This is why the leak has to
-be measured — selecting a model on randomly-split data would have picked the forest *precisely
-because it leaks best*, and reported 0.958.
+voices; an L1 model keeping a handful of coefficients largely cannot. This is why the leak has to be
+measured rather than assumed — selecting a model on randomly-split data would have picked the
+forest *precisely because it leaks best*, and reported 0.958.
 
-Every Parkinson's figure in this repo uses speaker-grouped splits. Published accuracy claims near
-95% on this dataset generally do not.
+Every Parkinson's figure in this repository uses speaker-grouped splits. Published accuracy claims
+near 95% on this dataset generally do not.
 
----
+## Architecture
+
+```
+                    ┌─────────────────────────────────────────┐
+                    │  features.py — the feature registry     │
+                    │  name · label · unit · range · choices  │
+                    └────────────────┬────────────────────────┘
+             ┌───────────────────────┼───────────────────────┐
+             ▼                       ▼                       ▼
+     column order for         request validation      UI form schema over
+        training                (service.py)          GET /conditions
+             │                       │                       │
+             ▼                       ▼                       ▼
+   ┌──────────────────┐      ┌──────────────┐        ┌──────────────┐
+   │ data/raw/*.csv   │      │  FastAPI     │◀───────│  React SPA   │
+   │       ↓          │      │  service     │  HTTP  │  (Vite)      │
+   │  loaders.py      │      └──────┬───────┘        └──────────────┘
+   │       ↓          │             │
+   │  train.py        │──────▶ models/*.joblib
+   │  · CV selection  │       models/*.metrics.json
+   │  · calibration   │             │
+   │  · threshold     │             ▼
+   │  · leakage probe │       docs/MODEL_CARDS.md  (generated, CI-verified)
+   └──────────────────┘
+```
+
+**The feature registry is the design.** [`src/risklens/features.py`](src/risklens/features.py)
+declares every clinical input once — label, unit, valid range, categorical options, help text,
+and whether a `0` means "not measured". From that single declaration comes the training column
+order, the sentinel-zero cleaning rule, the API's validation and error messages, the explanation
+baseline, and the form the UI renders.
+
+The alternative is the same clinical range written in four places — an HTML `min` attribute, a
+pydantic validator, a training assertion and a comment — which drift apart the first time anyone
+changes one.
+
+### Why imputation lives in the Pipeline
+
+`loaders.py` converts sentinel zeros to `NaN` and stops. The `SimpleImputer` is the first step of
+every candidate `Pipeline`, so it is fitted on training folds only. Imputing in the loader would
+compute medians over rows that later become the test split — every reported metric would be
+quietly optimistic while the code looked correct. The same argument applies to `StandardScaler`.
+
+### Why evaluation differs by condition
+
+**`held_out_test`** (diabetes, heart) — a stratified 20% split is set aside before model selection,
+calibration and threshold tuning, and scored exactly once at the end.
+
+**`pooled_grouped_cv`** (Parkinson's) — with only 8 healthy control speakers, a single
+speaker-grouped holdout would estimate specificity from about ten recordings by two people. Instead
+every speaker is used as test data exactly once via pooled out-of-fold predictions. The tradeoff —
+model family and threshold selected on the same folds — is stated on the model card rather than
+buried.
+
+`StratifiedGroupKFold` was not usable here: it stratifies on *row* labels under a group constraint,
+and with 24 patient speakers against 8 controls it produces folds containing no controls at all,
+which reads as a broken model but is a broken split. Since every speaker carries one constant
+label, `train._subject_folds` stratifies the 32 speakers directly.
+
+## Tech stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| API | FastAPI + Pydantic v2 | Typed request/response, OpenAPI for free |
+| Models | scikit-learn Pipelines | Imputation and scaling fitted inside each CV fold |
+| Calibration | `CalibratedClassifierCV` | An SVM decision score is not a probability |
+| Artifacts | joblib | Model, feature order, threshold, bands and examples in one file |
+| Frontend | React 19 + TypeScript + Vite | Typed API surface, fast builds |
+| Styling | Tailwind v4 | Compiled ahead of time, class-based dark mode |
+| Charts | Recharts | Declarative; ROC and calibration curves arrive plot-ready |
+| Container | Docker, multi-stage | Runtime image carries no build or training deps |
+| CI | GitHub Actions | Tests, retraining reproducibility, frontend build, live Docker prediction |
 
 ## What the pipeline does differently
 
-These datasets are the most copied in beginner ML tutorials, and the tutorial recipe — load CSV,
-fit `SVC(kernel='linear')`, print `accuracy_score` — produces numbers that look fine and mean
-little. The differences that actually move results:
-
-| The usual approach | What RiskLens does | Why |
+| The usual approach | What RiskLens does | Why it matters |
 |---|---|---|
-| Trains on the Pima data as-is | Sentinel zeros → `NaN`, imputed inside the CV fold | 48.7% of `Insulin` and 29.6% of `SkinThickness` are literal `0`. A BMI of 0 is not a low reading, it is an absent one — training on them teaches the model that *not being measured* is a risk signal. |
-| Random split on the Parkinson's rows | Speaker-grouped splits | See above: up to 0.20 AUC of pure leakage. |
-| Raw matrix into `SVC` | Imputation + scaling inside a `Pipeline` | Parkinson's features span 1e-5 to 6e2. Fitting a scaler outside the fold leaks test statistics into training. |
-| One model, chosen by hand | 15 pipelines cross-validated, best by ROC AUC | Spans regularisation strength, imputation strategy, kernel and ensemble family. L1 won on Parkinson's — the feature set contains exact algebraic duplicates (`Jitter:DDP` = 3 × `MDVP:RAP`). |
-| Reports accuracy | ROC AUC, average precision, Brier, sensitivity, specificity, PPV, NPV | On a 75%-positive dataset, answering "yes" to everything scores 75% accuracy. |
-| Hard yes/no output | Calibrated probability | An uncalibrated SVM decision score is not a probability. 0.7 should mean roughly 70% of such patients have the condition. |
-| Threshold hardcoded at 0.5 | Tuned on out-of-fold predictions, both operating points reported | 0.5 is a default, not a clinical decision. |
-| `float(x)` on form input | Validation against declared clinical ranges | An empty field raised an unhandled `ValueError`; a blood pressure of 1300 produced a confident, meaningless answer. |
+| Trains on Pima as-is | Sentinel zeros → `NaN`, imputed inside the fold | 48.7% of `Insulin` is a literal `0` |
+| Random split on Parkinson's | Speaker-grouped splits | Up to 0.20 AUC of pure leakage |
+| Raw matrix into `SVC` | Imputation + scaling inside a `Pipeline` | Features span 1e-5 to 6e2; fitting outside the fold leaks |
+| One model, chosen by hand | 15 pipelines cross-validated | Regularisation strength, imputation strategy, kernel, ensemble family |
+| Reports accuracy | ROC AUC, AP, Brier, sens/spec, PPV/NPV | On a 75%-positive set, "yes" to everything scores 75% |
+| Hard yes/no output | Calibrated probability | 0.7 should mean ~70% of such patients have it |
+| Threshold hardcoded at 0.5 | Tuned out-of-fold, both operating points reported | 0.5 is a default, not a clinical decision |
+| `float(x)` on form input | Validation against declared clinical ranges | Empty field raised `ValueError`; BP of 1300 gave a confident answer |
 
----
+## Explanations
 
-## Quick start
+Each prediction returns per-feature contributions computed by **occlusion against a reference
+patient**: replace one feature with the population median (or mode), re-score, report the shift in
+probability. All variants are scored in a single batched forward pass.
+
+Exact Shapley values would need 2²² coalitions for the Parkinson's feature set; KernelSHAP would add
+a heavy dependency and a sampling-variance budget to explain, for models this small.
+
+The caveat travels in the response body and is rendered in the UI: **contributions do not sum to the
+probability.** They are marginal effects measured one feature at a time, so correlated features each
+take credit for the same signal — and `Jitter:DDP` is by construction exactly three times
+`MDVP:RAP`. Read them as "which inputs moved this score", not as a decomposition of it.
+
+## Project structure
+
+```
+.
+├── src/risklens/
+│   ├── features.py          Feature registry — single source of truth
+│   ├── conditions.py        Condition metadata, provenance, limitations
+│   ├── config.py            Paths, seed, CV folds, target recall
+│   ├── service.py           Validation + scoring, framework-independent
+│   ├── registry.py          Artifact loading, caching, version guards
+│   ├── data/
+│   │   ├── download.py      Executable provenance for each dataset
+│   │   └── loaders.py       Cleaning, UCI re-encoding, speaker grouping
+│   ├── modeling/
+│   │   ├── pipelines.py     15-candidate hyperparameter grid
+│   │   ├── train.py         CV selection, calibration, threshold, leakage probes
+│   │   ├── evaluate.py      Metrics, ROC points, calibration bins
+│   │   ├── explain.py       Occlusion attribution
+│   │   └── model_card.py    Generates docs/MODEL_CARDS.md
+│   └── api/                 FastAPI app and response schemas
+│
+├── web/
+│   ├── src/components/      DynamicForm, ThresholdGauge, ContributionsChart,
+│   │                        VectorPasteArea, Navbar, ApiSettingsModal
+│   ├── src/pages/           Home, Assessment, Result, Model
+│   ├── src/lib/api.ts       Every fetch call; mock fallback when API is down
+│   └── src/types/api.ts     Mirrors the backend response schemas
+│
+├── models/                  Trained artifacts + metrics JSON (committed)
+├── data/raw/                Three source datasets (committed, <100 KB)
+├── tests/                   103 tests
+└── docs/MODEL_CARDS.md      Generated from metrics, verified by CI
+```
+
+## Getting started
+
+**Prerequisites:** Python 3.11+, Node.js 18+
 
 ```bash
 git clone https://github.com/PremKxmar/RiskLens.git
-cd risklens
+cd RiskLens
+```
 
+### Backend
+
+```bash
 make install     # venv + package with dev extras
-make serve       # API on http://localhost:8000  (docs at /docs)
+make serve       # http://localhost:8000  (docs at /docs)
 ```
 
 Models and datasets are committed, so this works immediately with no training run.
@@ -106,96 +313,63 @@ curl -X POST http://localhost:8000/api/v1/conditions/diabetes/predict \
 
 ```jsonc
 {
-  "condition": "diabetes",
   "probability": 0.7688,
-  "percent": 76.9,
   "band": "high",
   "headline": "Elevated risk of type 2 diabetes",
-  "guidance": "Score is well above the screening threshold. In the intended workflow this record would be prioritised for confirmatory testing.",
-  "flagged": true,
   "threshold": 0.262,                    // not 0.5 — tuned for sensitivity
   "baseline_prevalence": 0.349,          // 34.9% of the cohort were positive
-  "model": { "name": "logreg_interactions", "calibration": "isotonic", "roc_auc": 0.826, ... },
   "contributions": [
-    { "label": "Plasma glucose", "value": 148, "reference_value": 116, "delta": 0.258, "direction": "increases" },
-    { "label": "Diabetes pedigree function", "value": 0.627, "reference_value": 0.352, "delta": 0.071, "direction": "increases" }
+    { "label": "Plasma glucose", "value": 148, "reference_value": 116, "delta": 0.258 }
   ],
-  "explanation_note": "Contributions are measured one feature at a time ... they are not an additive decomposition.",
-  "limitations": ["The cohort is women of Pima Indian heritage only. ...", ...],
+  "limitations": ["The cohort is women of Pima Indian heritage only. ...'"],
   "disclaimer": "This is a research demonstration, not a medical device. ..."
 }
 ```
 
-### With Docker
+### Frontend
 
 ```bash
-make docker-up          # builds the image and serves on :8000
+cd web
+cp .env.example .env       # VITE_API_BASE_URL=http://localhost:8000
+npm install
+npm run dev                # http://localhost:3000
 ```
 
-### Rebuilding from scratch
+`http://localhost:3000` is in the API's default CORS allowlist. Serving from elsewhere means
+setting `RISKLENS_CORS_ORIGINS` on the API.
+
+If the API is unreachable the UI falls back to `src/lib/mockData.ts` and the navbar badge switches
+from **API Live** to **Mock**. That mock is generated from the real `models/*.metrics.json`, so the
+offline demo never shows figures the API would contradict — CI fails if the two drift apart.
+
+### Other commands
 
 ```bash
-make all                # install → download data → train → model cards → test
+make all         # install → download data → train → model cards → test
+make test        # test suite (skips the slow retraining check)
+make lint        # ruff check + format --check
+make docker-up   # build the image and serve on :8000
 ```
 
-Training is seeded and reproducible. CI enforces it by retraining from the raw CSVs and diffing
-against the committed metrics, so the README, the model cards and the artifacts cannot drift apart
+Training is seeded and reproducible. CI retrains from the raw CSVs and fails if the committed
+artifacts do not reproduce, so the README, the model cards and the artifacts cannot drift apart
 without turning the build red.
 
----
+## API reference
 
-## Architecture
-
-```
-                    ┌─────────────────────────────────────────┐
-                    │  features.py — the feature registry     │
-                    │  name · label · unit · range · choices  │
-                    └────────────────┬────────────────────────┘
-             ┌───────────────────────┼───────────────────────┐
-             ▼                       ▼                       ▼
-     column order for         request validation      UI form schema over
-       training                 (service.py)          GET /conditions
-             │                       │                       │
-             ▼                       ▼                       ▼
-   ┌──────────────────┐      ┌──────────────┐        ┌──────────────┐
-   │ data/raw/*.csv   │      │  FastAPI     │◀───────│  Web UI      │
-   │       ↓          │      │  service     │        │  (React)     │
-   │  loaders.py      │      └──────┬───────┘        └──────────────┘
-   │       ↓          │             │
-   │  train.py        │──────▶ models/*.joblib
-   │  · CV selection  │       models/*.metrics.json
-   │  · calibration   │             │
-   │  · threshold     │             ▼
-   │  · leakage check │       docs/MODEL_CARDS.md  (generated, CI-verified)
-   └──────────────────┘
-```
-
-**The feature registry is the design.** [`src/risklens/features.py`](src/risklens/features.py)
-declares every clinical input once — label, unit, valid range, categorical options, help text.
-Training reads its column order, the API validates against its ranges, and the frontend builds its
-forms by fetching it over HTTP. **The UI contains no hardcoded clinical knowledge**; adding a
-feature to the registry makes it appear in the API schema and the interface without touching
-either.
-
-Full walkthrough: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
-
----
-
-## API
-
-| Endpoint | Purpose |
-|---|---|
-| `GET /api/v1/health` | Liveness plus per-model readiness. Backs the Docker healthcheck. |
-| `GET /api/v1/conditions` | Every condition with its full feature schema — what the frontend renders itself from. |
-| `GET /api/v1/conditions/{key}` | One condition, including complete training metrics. |
-| `GET /api/v1/conditions/{key}/examples` | Real records from the source dataset spanning the risk range. |
-| `GET /api/v1/conditions/{key}/metrics` | Leaderboard, ROC points, calibration bins — shaped for direct plotting. |
-| `POST /api/v1/conditions/{key}/predict` | Score one patient. |
+| Method | Endpoint | Returns |
+|---|---|---|
+| `GET` | `/api/v1/health` | Liveness plus per-model readiness; backs the Docker healthcheck |
+| `GET` | `/api/v1/conditions` | Every condition with its full feature schema — what the UI renders itself from |
+| `GET` | `/api/v1/conditions/{key}` | One condition including complete training metrics |
+| `GET` | `/api/v1/conditions/{key}/examples` | Real records from the source dataset spanning the risk range |
+| `GET` | `/api/v1/conditions/{key}/metrics` | Leaderboard, ROC points, calibration bins — plot-ready |
+| `POST` | `/api/v1/conditions/{key}/predict` | Score one patient |
 
 Interactive docs at `/docs`, OpenAPI schema at `/openapi.json`.
 
-Validation errors return **422 listing every offending field at once**, so a form can highlight
-them all in a single round trip:
+Validation errors return **422 listing every offending field at once**, so a form can highlight them
+all in one round trip:
 
 ```jsonc
 {
@@ -207,76 +381,89 @@ them all in a single round trip:
 }
 ```
 
----
-
-## Explanations
-
-Each prediction returns per-feature contributions computed by **occlusion against a reference
-patient**: replace one feature with the population median (or mode), re-score, report the shift in
-probability. All variants are scored in a single batched forward pass.
-
-Exact Shapley values would need 2²² coalitions for the Parkinson's feature set; KernelSHAP would
-add a heavy dependency and a sampling-variance budget to explain, for models this small.
-
-The caveat travels in the response body and is displayed by the UI: **contributions do not sum to
-the probability.** They are marginal effects measured one feature at a time, so correlated features
-each get credit for the same underlying signal. Read them as "which inputs moved this score", not
-as an additive decomposition of it.
-
----
-
-## Project layout
-
-```
-src/risklens/
-├── features.py          # feature registry — single source of truth
-├── conditions.py        # condition metadata, provenance, limitations
-├── config.py            # paths, seed, CV folds, target recall
-├── service.py           # validation + scoring, framework-independent
-├── registry.py          # artifact loading and caching
-├── data/
-│   ├── download.py      # executable provenance for each dataset
-│   └── loaders.py       # cleaning, re-encoding, speaker grouping
-├── modeling/
-│   ├── pipelines.py     # 15-candidate hyperparameter grid
-│   ├── train.py         # CV selection, calibration, threshold tuning, leakage probes
-│   ├── evaluate.py      # metrics, ROC points, calibration bins
-│   ├── explain.py       # occlusion attribution
-│   └── model_card.py    # generates docs/MODEL_CARDS.md
-└── api/                 # FastAPI app and response schemas
-
-tests/                   # 98 tests: data cleaning, splits, validation, HTTP contract
-docs/                    # use case, architecture, generated model cards, UI prompt
-notebooks/archive/       # the original exploratory notebooks, kept for provenance
-web/                     # frontend
-```
-
-## Development
-
-```bash
-make test        # test suite (skips the slow retraining check)
-make test-all    # everything
-make coverage    # with coverage report
-make lint        # ruff check + format --check
-make check       # what CI runs
-```
-
-CI runs on Python 3.9, 3.11 and 3.12; retrains from raw data and fails if the committed artifacts
-do not reproduce; verifies the model cards match the trained models; and builds the Docker image
-and smoke-tests a live prediction against it.
+Codes are stable: `missing`, `not_a_number`, `not_finite`, `out_of_range`, `invalid_choice`,
+`not_an_integer`, `unknown_field`.
 
 ## Datasets
 
-All three are public research datasets, committed under `data/raw/` (under 100 KB total) so a
-clone runs offline. Provenance is executable — `make data` re-fetches each from its canonical
-upstream URL and verifies the row count. See [`data/SOURCES.md`](data/SOURCES.md).
+All three are public research datasets, committed under `data/raw/` because they total under
+100 KB and a clone should run offline. `make data` re-fetches each from its canonical URL and
+verifies the row count, refusing to overwrite on a mismatch.
+
+| File | Rows | Source | Citation |
+|---|---|---|---|
+| `pima_diabetes.csv` | 768 | [OpenML 37](https://www.openml.org/d/37) | Smith et al. (1988) |
+| `heart_cleveland.csv` | 303 | [UCI 45](https://archive.ics.uci.edu/dataset/45/heart+disease) | Janosi et al. (1989) |
+| `parkinsons.csv` | 195 | [UCI 174](https://archive.ics.uci.edu/dataset/174/parkinsons) | Little et al. (2007) |
+
+The heart data is loaded from the authoritative `processed.cleveland.data` rather than a Kaggle
+mirror, because the widely circulated `heart.csv` is a re-encoded copy whose transformation is
+undocumented and whose mirrors disagree on the `thal` and `cp` encodings. `loaders.load_heart`
+performs the re-encoding explicitly: `cp` 1–4 → 0–3, `slope` 1–3 → 0–2, `thal` 3/6/7 → 0/1/2, and
+the 0–4 vessel count binarised.
+
+The UCI datasets are CC BY 4.0. Cite the original papers in derived work.
 
 ## Deployment
 
-Runs on Render's free tier as two services — a Web Service for the API and a Static Site for the
-UI. Step-by-step settings, environment variables and the gotchas in
-[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+Two Render free-tier services. No Blueprint needed.
+
+**Backend** — New → Web Service, Python 3:
+
+| Setting | Value |
+|---|---|
+| Build Command | `pip install .` |
+| Start Command | `uvicorn risklens.api.main:app --host 0.0.0.0 --port $PORT` |
+| Health Check Path | `/api/v1/health` |
+| Env | `RISKLENS_ROOT=/opt/render/project/src`, `RISKLENS_CORS_ORIGINS=<frontend URL>` |
+
+`RISKLENS_ROOT` is not optional. `config.py` resolves `models/` relative to the package's own
+`__file__`, and `pip install .` copies the package into `site-packages`, so without it the model
+directory resolves somewhere that does not exist — the service starts, passes its health route, and
+reports every model unavailable.
+
+**Frontend** — New → Static Site:
+
+| Setting | Value |
+|---|---|
+| Root Directory | `web` |
+| Build Command | `npm ci && npm run build` |
+| Publish Directory | `dist` |
+| Env | `VITE_API_BASE_URL=<backend URL>` |
+| Rewrite | `/*` → `/index.html` |
+
+Set `VITE_API_BASE_URL` before the first build — Vite inlines it at build time, so changing it later
+needs *Clear build cache & deploy*, not a restart. The rewrite rule is what stops deep links and
+refreshes from 404ing, and it must be a Rewrite rather than a Redirect.
+
+Python is pinned to 3.11.9 via `.python-version`. `scikit-learn` is pinned to `>=1.6,<1.7` because
+the shipped models are pickles and scikit-learn makes no cross-version pickle guarantee; the
+registry enforces the same constraint at load time.
+
+## Known limitations
+
+Being upfront about what this is and is not:
+
+- **Nothing here is clinically validated.** Three small public research datasets from the 1980s,
+  never prospectively validated, not registered as a medical device anywhere.
+- **The Pima model does not transfer.** Its cohort is women of Pima Indian heritage aged 21+, whose
+  diabetes prevalence is several times the US average. No men appear in the training data at all.
+- **The heart cohort is spectrum-biased.** Every patient had *already been referred for
+  angiography*, so the model has never seen a low-risk walk-in. Applied to a general clinic it will
+  overestimate risk.
+- **Parkinson's specificity is 56%** at the shipped threshold, on 32 speakers of whom 8 are
+  controls. It clears few healthy voices. The confidence interval around every figure here is wide.
+- **61 test patients** back the 0.945 heart AUC. That number is real and its interval is broad.
+- **Contributions are not additive.** Occlusion measures one feature at a time; correlated features
+  double-count.
+- **No persistence.** The API is stateless — no database, no logging of inputs. That is a deliberate
+  privacy property, not a missing feature, but it also means there is no audit trail.
+- **Subgroup fairness is unmeasured**, and two of the three datasets cannot support it.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). The datasets carry their own terms; see `data/SOURCES.md`.
+MIT © Prem Kumar R
+
+The datasets carry their own licences and citation requirements, which this licence does not
+modify. GeoLite-style redistribution restrictions do not apply here, but please cite the original
+papers listed above.

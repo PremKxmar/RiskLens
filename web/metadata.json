@@ -1,6 +1,0 @@
-{
-  "name": "RiskLens",
-  "description": "Clinical risk screening interface for type 2 diabetes, coronary artery disease, and Parkinsonian dysphonia.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
