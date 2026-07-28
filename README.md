@@ -271,6 +271,12 @@ All three are public research datasets, committed under `data/raw/` (under 100 K
 clone runs offline. Provenance is executable — `make data` re-fetches each from its canonical
 upstream URL and verifies the row count. See [`data/SOURCES.md`](data/SOURCES.md).
 
+## Deployment
+
+Runs on Render's free tier as two services — a Web Service for the API and a Static Site for the
+UI. Step-by-step settings, environment variables and the gotchas in
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+
 ## License
 
 MIT — see [LICENSE](LICENSE). The datasets carry their own terms; see `data/SOURCES.md`.

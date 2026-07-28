@@ -6,7 +6,8 @@ build/
 dist/
 .venv/
 venv/
-.python-version
+# .python-version is deliberately NOT ignored: Render reads it to pick the
+# Python runtime, so it has to be committed. See docs/DEPLOYMENT.md.
 
 # Testing and tooling
 .pytest_cache/
