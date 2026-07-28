@@ -14,6 +14,7 @@ from typing import Optional
 
 import joblib
 import pandas as pd
+import sklearn
 
 from .conditions import Condition, get_condition
 from .config import MODELS_DIR
@@ -26,6 +27,45 @@ SUPPORTED_ARTIFACT_FORMATS = {2}
 
 class ModelNotAvailable(RuntimeError):
     """Raised when a condition has no usable trained artifact on disk."""
+
+
+def _minor(version: str) -> tuple[int, ...]:
+    """('1', '6', '1') -> (1, 6). Patch releases are treated as compatible."""
+    parts = []
+    for piece in version.split(".")[:2]:
+        digits = "".join(c for c in piece if c.isdigit())
+        parts.append(int(digits) if digits else 0)
+    return tuple(parts)
+
+
+def _check_sklearn_version(path: Path, trained_with: Optional[str]) -> None:
+    """Refuse to load a pickle produced by a different scikit-learn minor release.
+
+    scikit-learn does not guarantee pickle compatibility across versions, and the
+    failure mode when you ignore that is genuinely nasty. Loading these artifacts
+    under 1.9 raised ``AttributeError: 'SimpleImputer' object has no attribute
+    '_fill_dtype'`` - but only at predict time, deep inside the pipeline, as a
+    500 on a user's request. The container looked healthy; every model reported
+    ``loaded: true``; only scoring was broken.
+
+    A mismatch that merely crashes is the good case. The bad case is an
+    unpickled estimator that loads cleanly and quietly computes something
+    different, which is why this refuses rather than warns.
+
+    Failing here means the mismatch surfaces at startup, in the logs and in
+    /health, with an instruction that actually fixes it.
+    """
+    if not trained_with:
+        return
+    running = sklearn.__version__
+    if _minor(running) != _minor(trained_with):
+        raise ModelNotAvailable(
+            f"{path.name} was pickled with scikit-learn {trained_with}, but this "
+            f"process is running {running}. scikit-learn does not promise pickle "
+            f"compatibility across releases, so this model is not safe to serve. "
+            f"Either install scikit-learn~={_minor(trained_with)[0]}.{_minor(trained_with)[1]}.0 "
+            f"or retrain with `make train`."
+        )
 
 
 @dataclass(frozen=True)
@@ -100,12 +140,14 @@ class Registry:
                 )
 
             artifact = joblib.load(path)
-            fmt = artifact.get("metadata", {}).get("artifact_format")
+            metadata = artifact.get("metadata", {})
+            fmt = metadata.get("artifact_format")
             if fmt not in SUPPORTED_ARTIFACT_FORMATS:
                 raise ModelNotAvailable(
                     f"{path} has artifact_format={fmt!r}; this build supports "
                     f"{sorted(SUPPORTED_ARTIFACT_FORMATS)}. Retrain the models."
                 )
+            _check_sklearn_version(path, metadata.get("sklearn_version"))
 
             loaded = LoadedModel(
                 condition=condition,

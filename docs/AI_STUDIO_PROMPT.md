@@ -293,19 +293,9 @@ Fed by `/metrics`. This is what makes the project credible to a technical review
   two operating points.
 - **Model leaderboard** table from `leaderboard` (15 entries), sorted by `mean_roc_auc`, winner
   marked. Collapse to the top 5 with a "show all" toggle.
-- **When `leakage_check` is present** (Parkinson's only), render it as a highlighted callout and
-  make it visually prominent — it is the most interesting result in the project. Render
-  `leakage_check.by_model` as a small table:
-
-  | Model | Split by recording | Split by speaker | Inflation |
-  |---|---|---|---|
-  | `random_forest` | 0.958 | 0.759 | +0.199 |
-  | `logreg_l1_C0.1` (shipped) | 0.895 | 0.832 | +0.063 |
-
-  With the explanation: the 195 rows are ~6 recordings each from 32 speakers, so splitting at
-  random lets a model identify the speaker and recall their diagnosis. Leakage severity scales
-  with model capacity — a 500-tree forest memorises voices, an L1 linear model largely cannot.
-  Do not render only a single pair of numbers; the comparison between model families is the point.
+- **Do not render `leakage_check`.** The API returns it for Parkinson's and it is documented in
+  `docs/MODEL_CARDS.md`, but it is methodology for a reader of the repository, not something a
+  clinician needs at the point of use. Leave it out of the interface.
 - Explain `evaluation_protocol` in plain words: `held_out_test` → "Scored once on a 20% split held
   out before any tuning." `pooled_grouped_cv` → "Pooled speaker-grouped cross-validation; too few
   control speakers exist for a single holdout."

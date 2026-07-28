@@ -190,6 +190,31 @@ class TestShippedArtifacts:
         with pytest.raises(ModelNotAvailable, match="make train"):
             Registry(tmp_path).get("diabetes")
 
+    def test_registry_refuses_a_pickle_from_another_sklearn_release(self, tmp_path):
+        """Caught in Docker: sklearn 1.9 loaded 1.6 artifacts, then 500'd on predict."""
+        import joblib
+
+        from risklens.registry import ModelNotAvailable
+
+        source = joblib.load(MODELS_DIR / "diabetes.joblib")
+        source["metadata"] = {**source["metadata"], "sklearn_version": "0.24.2"}
+        joblib.dump(source, tmp_path / "diabetes.joblib")
+
+        with pytest.raises(ModelNotAvailable, match="0.24.2"):
+            Registry(tmp_path).get("diabetes")
+
+    def test_registry_tolerates_a_patch_version_difference(self, tmp_path):
+        """Only minor releases break pickles; patch bumps must not block startup."""
+        import joblib
+        import sklearn
+
+        major, minor = sklearn.__version__.split(".")[:2]
+        source = joblib.load(MODELS_DIR / "diabetes.joblib")
+        source["metadata"] = {**source["metadata"], "sklearn_version": f"{major}.{minor}.99"}
+        joblib.dump(source, tmp_path / "diabetes.joblib")
+
+        assert Registry(tmp_path).get("diabetes").threshold > 0
+
 
 @requires_models
 class TestExplanations:

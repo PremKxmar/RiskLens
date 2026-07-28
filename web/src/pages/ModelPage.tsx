@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   ExternalLink,
   Award,
-  AlertTriangle,
   Info,
   Layers,
   Database,
@@ -153,76 +152,6 @@ export const ModelPage: React.FC = () => {
           </p>
         </div>
       </div>
-
-      {/* Leakage Check Callout (Parkinson's only) */}
-      {metrics.leakage_check && (
-        <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-6 shadow-md dark:border-amber-800 dark:bg-amber-950/50 space-y-3">
-          <div className="flex items-center gap-2 font-bold text-amber-900 dark:text-amber-200">
-            <AlertTriangle className="h-5 w-5 text-amber-600" />
-            Methodological Highlight: Speaker Overlap Data Leakage Check
-          </div>
-          <p className="text-xs text-amber-900/90 dark:text-amber-200/90 leading-relaxed">
-            The 195 recordings come from only 32 speakers, roughly six each. Splitting them at
-            random puts the same voice on both sides of the split, letting a model identify the
-            speaker and recall their diagnosis instead of detecting pathology.
-          </p>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs tabular-nums">
-              <thead>
-                <tr className="text-left text-amber-900/70 dark:text-amber-200/70">
-                  <th scope="col" className="py-1.5 pr-3 font-semibold">Model</th>
-                  <th scope="col" className="py-1.5 px-3 font-semibold">Split by recording</th>
-                  <th scope="col" className="py-1.5 px-3 font-semibold">Split by speaker</th>
-                  <th scope="col" className="py-1.5 pl-3 font-semibold">Inflation</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Object.entries(
-                  metrics.leakage_check.by_model ?? {
-                    selected: {
-                      model: metrics.selected_model,
-                      ...metrics.leakage_check,
-                    },
-                  }
-                ).map(([key, probe]) => (
-                  <tr
-                    key={key}
-                    className="border-t border-amber-200/70 dark:border-amber-900/70"
-                  >
-                    <td className="py-2 pr-3 font-mono text-[11px] text-slate-700 dark:text-slate-300">
-                      {probe.model}
-                      {key === 'selected' && (
-                        <span className="ml-1.5 font-sans text-[10px] uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-                          shipped
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2 px-3 font-bold text-amber-700 dark:text-amber-400">
-                      {probe.ungrouped_cv_roc_auc.toFixed(3)}
-                    </td>
-                    <td className="py-2 px-3 font-bold text-emerald-700 dark:text-emerald-400">
-                      {probe.grouped_cv_roc_auc.toFixed(3)}
-                    </td>
-                    <td className="py-2 pl-3 font-bold text-slate-700 dark:text-slate-300">
-                      +{probe.inflation.toFixed(3)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <p className="text-xs text-amber-900/90 dark:text-amber-200/90 leading-relaxed">
-            <strong>Leakage severity scales with model capacity.</strong> A 500-tree forest has
-            room to memorise individual voices; an L1-regularised linear model keeping a handful of
-            coefficients largely cannot. This is why the leak has to be measured rather than
-            assumed &mdash; selecting a model on randomly-split data would have picked the forest
-            precisely <em>because</em> it leaks best. Every figure on this page uses
-            speaker-grouped splits.
-          </p>
-        </div>
-      )}
 
       {/* Metric Tiles */}
       <section className="space-y-3">
